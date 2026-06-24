@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum SubmissionStatus {
+  PENDING
+  SUBMITTED
+  GRADED
+  LATE
+}
+
+enum MaterialType {
+  FILE
+  LINK
+  TEXT
+}
+
+enum LessonType {
+  LECTURE
+  PRACTICE
+  LAB
+  SEMINAR
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  role      Role     @default(STUDENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  classStudents Class[] @relation("ClassStudents")
+  taughtClasses Class[] @relation("ClassTeacher")
+  subjects      Subject[]
+  lessons       Lesson[]
+  grades        Grade[]
+  labSubmissions LabSubmission[]
+  labs          Lab[]
+  labTeams      LabTeam[]
+
+  @@map("users")
+}
+
+model Class {
+  id          Int      @id @default(autoincrement())
+  name        String
+  code        String   @unique
+  description String?
+  teacherId   Int
+  teacher     User     @relation("ClassTeacher", fields: [teacherId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  students  User[]    @relation("ClassStudents")
+  subjects  Subject[]
+  lessons   Lesson[]
+  labs      Lab[]
+  grades    Grade[]
+
+  @@map("classes")
+}
+
+model Subject {
+  id          Int      @id @default(autoincrement())
+  name        String
+  code        String   @unique
+  description String?
+  classId     Int
+  class       Class    @relation(fields: [classId], references: [id])
+  teacherId   Int
+  teacher     User     @relation(fields: [teacherId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lessons         Lesson[]
+  grades          Grade[]
+  labs            Lab[]
+  materials       LabMaterial[]
+  subjectPrograms SubjectProgram[]
+
+  @@map("subjects")
+}
+
+model Lesson {
+  id          Int        @id @default(autoincrement())
+  title       String
+  description String?
+  type        LessonType @default(LECTURE)
+  date        DateTime
+  startTime   DateTime
+  endTime     DateTime
+  subjectId   Int
+  subject     Subject    @relation(fields: [subjectId], references: [id])
+  classId     Int
+  class       Class      @relation(fields: [classId], references: [id])
+  teacherId   Int
+  teacher     User       @relation(fields: [teacherId], references: [id])
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  grades    Grade[]
+  materials LabMaterial[]
+
+  @@map("lessons")
+}
+
+model Grade {
+  id        Int      @id @default(autoincrement())
+  value     Float
+  comment   String?
+  studentId Int
+  student   User     @relation(fields: [studentId], references: [id])
+  lessonId  Int
+  lesson    Lesson   @relation(fields: [lessonId], references: [id])
+  subjectId Int
+  subject   Subject  @relation(fields: [subjectId], references: [id])
+  classId   Int
+  class     Class    @relation(fields: [classId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("grades")
+}
+
+model Lab {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  dueDate     DateTime
+  isTeamWork  Boolean  @default(false)
+  maxScore    Float?
+  subjectId   Int
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  classId     Int
+  class       Class    @relation(fields: [classId], references: [id])
+  teacherId   Int
+  teacher     User     @relation(fields: [teacherId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  submissions LabSubmission[]
+  materials   LabMaterial[]
+  teams       LabTeam[]
+
+  @@map("labs")
+}
+
+model LabSubmission {
+  id        Int              @id @default(autoincrement())
+  content   String?
+  fileUrl   String?
+  status    SubmissionStatus @default(SUBMITTED)
+  grade     Float?
+  feedback  String?
+  studentId Int
+  student   User             @relation(fields: [studentId], references: [id])
+  labId     Int
+  lab       Lab              @relation(fields: [labId], references: [id])
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@map("lab_submissions")
+}
+
+model LabMaterial {
+  id          Int          @id @default(autoincrement())
+  title       String
+  description String?
+  type        MaterialType @default(FILE)
+  url         String?
+  lessonId    Int?
+  lesson      Lesson?      @relation(fields: [lessonId], references: [id])
+  labId       Int?
+  lab         Lab?         @relation(fields: [labId], references: [id])
+  subjectId   Int
+  subject     Subject      @relation(fields: [subjectId], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("lab_materials")
+}
+
+model LabTeam {
+  id        Int      @id @default(autoincrement())
+  name      String
+  labId     Int
+  lab       Lab      @relation(fields: [labId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members User[]
+
+  @@map("lab_teams")
+}
+
+model SubjectProgram {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String?
+  content     String?
+  subjectId   Int
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  order       Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("subject_programs")
+}
